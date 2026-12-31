@@ -1,5 +1,11 @@
 #include "tubes.h"
 
+const string DAFTAR_HARI[7] = {"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"};
+
+string hurufKecil(string s) {
+    for (char& ch : s) ch = tolower((unsigned char)ch);
+    return s;
+}
 
 string formatTanggal(Tanggal t) {
     string h = (t.hari < 10 ? "0" : "") + to_string(t.hari);
@@ -36,14 +42,11 @@ Tanggal tambahHariTanggal(Tanggal t, int tambahHari) {
 }
 
 adrMember cariMember(ListMember LM, int nomorMember) {
-    adrMember bantu = LM.first;
-    while (bantu != nullptr) {
-        if (bantu->info.nomorMember == nomorMember) {
-            return bantu;
-        }
-        bantu = bantu->next;
+    adrMember bantu = LM.root;
+    while (bantu != nullptr && bantu->info.nomorMember != nomorMember) {
+        bantu = nomorMember < bantu->info.nomorMember ? bantu->left : bantu->right;
     }
-    return nullptr;
+    return bantu;
 }
 
 adrKelas cariKelas(ListKelas LK, string kodeKelas) {
@@ -67,18 +70,11 @@ int hitungKelasMember(adrMember m) {
     return total;
 }
 
-int hitungPesertaKelas(ListMember LM, adrKelas k) {
-    int total = 0;
-    adrMember m = LM.first;
-    while (m != nullptr) {
-        adrRelasi r = m->firstRelasi;
-        while (r != nullptr) {
-            if (r->kelas == k) {
-                total++;
-            }
-            r = r->next;
-        }
-        m = m->next;
+int hitungPeserta(adrMember m, adrKelas k) {
+    if (m == nullptr) return 0;
+    int total = hitungPeserta(m->left, k) + hitungPeserta(m->right, k);
+    for (adrRelasi r = m->firstRelasi; r != nullptr; r = r->next) {
+        if (r->kelas == k) total++;
     }
     return total;
 }
@@ -95,7 +91,7 @@ bool sudahTerdaftar(adrMember m, string kodeKelas) {
 }
 
 void buatListMember(ListMember& LM) {
-    LM.first = nullptr;
+    LM.root = nullptr;
 }
 
 void buatListKelas(ListKelas& LK) {
@@ -111,17 +107,15 @@ bool tambahMember(ListMember& LM, InfoMember data, Tanggal hariIni) {
     adrMember baru = new ElmMember;
     baru->info = data;
     baru->firstRelasi = nullptr;
-    baru->next = nullptr;
+    baru->left = nullptr;
+    baru->right = nullptr;
 
-    if (LM.first == nullptr) {
-        LM.first = baru;
-    } else {
-        adrMember bantu = LM.first;
-        while (bantu->next != nullptr) {
-            bantu = bantu->next;
-        }
-        bantu->next = baru;
+    // cari posisi kosong di BST
+    adrMember* posisi = &LM.root;
+    while (*posisi != nullptr) {
+        posisi = data.nomorMember < (*posisi)->info.nomorMember ? &(*posisi)->left : &(*posisi)->right;
     }
+    *posisi = baru;
     return true;
 }
 
@@ -169,7 +163,7 @@ void daftarKelas(ListMember& LM, ListKelas LK, int nomorMember, string kodeKelas
         return;
     }
 
-    if (hitungPesertaKelas(LM, k) >= k->info.kapasitas) {
+    if (hitungPeserta(LM.root, k) >= k->info.kapasitas) {
         cout << "Kapasitas kelas sudah penuh.\n";
         return;
     }
@@ -188,28 +182,28 @@ void daftarKelas(ListMember& LM, ListKelas LK, int nomorMember, string kodeKelas
     cout << "Berhasil mendaftarkan " << m->info.nama << " ke kelas " << k->info.namaKelas << ".\n";
 }
 
-void nonaktifkanMemberHabis(ListMember& LM, Tanggal hariIni) {
-    adrMember m = LM.first;
-    int jumlahDinonaktifkan = 0;
+void nonaktifkanRekursif(adrMember m, Tanggal hariIni, int& jumlah) {
+    if (m == nullptr) return;
+    nonaktifkanRekursif(m->left, hariIni, jumlah);
 
-    while (m != nullptr) {
-        if (!masihAktif(m->info.masaAktif, hariIni) && (m->info.statusAktif || m->firstRelasi != nullptr)) {
-            adrRelasi r = m->firstRelasi;
-            while (r != nullptr) {
-                adrRelasi hapus = r;
-                r = r->next;
-                delete hapus;
-            }
-            m->firstRelasi = nullptr;
-            m->info.statusAktif = false;
-            jumlahDinonaktifkan++;
-
-            cout << "Member " << m->info.nama << " (" << m->info.nomorMember << ") dinonaktifkan beserta seluruh relasinya.\n";
+    if (!masihAktif(m->info.masaAktif, hariIni) && (m->info.statusAktif || m->firstRelasi != nullptr)) {
+        while (m->firstRelasi != nullptr) {
+            adrRelasi hapus = m->firstRelasi;
+            m->firstRelasi = hapus->next;
+            delete hapus;
         }
-        m = m->next;
+        m->info.statusAktif = false;
+        jumlah++;
+        cout << "Member " << m->info.nama << " (" << m->info.nomorMember << ") dinonaktifkan beserta seluruh relasinya.\n";
     }
 
-    if (jumlahDinonaktifkan == 0) {
+    nonaktifkanRekursif(m->right, hariIni, jumlah);
+}
+
+void nonaktifkanMemberHabis(ListMember& LM, Tanggal hariIni) {
+    int jumlah = 0;
+    nonaktifkanRekursif(LM.root, hariIni, jumlah);
+    if (jumlah == 0) {
         cout << "Tidak ada member yang masa aktifnya habis.\n";
     }
 }
@@ -227,14 +221,13 @@ void lihatJadwalMember(ListMember LM, int nomorMember) {
         return;
     }
 
-    string daftarHari[7] = {"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"};
     for (int i = 0; i < 7; i++) {
         bool ada = false;
         adrRelasi r = m->firstRelasi;
         while (r != nullptr) {
-            if (r->kelas->info.hari == daftarHari[i]) {
+            if (r->kelas->info.hari == DAFTAR_HARI[i]) {
                 if (!ada) {
-                    cout << daftarHari[i] << ":\n";
+                    cout << DAFTAR_HARI[i] << ":\n";
                     ada = true;
                 }
                 cout << "  - [" << r->kelas->info.kodeKelas << "] " << r->kelas->info.namaKelas
@@ -290,4 +283,143 @@ void isiAbsensi(ListMember& LM, int nomorMember, string kodeKelas) {
     }
 
     cout << "Member tidak terdaftar di kelas tersebut.\n";
+}
+
+void tampilInstrukturTerbanyak(ListMember LM, ListKelas LK) {
+    if (LK.first == nullptr) {
+        cout << "Belum ada kelas.\n";
+        return;
+    }
+
+    int terbanyak = 0;
+    string hasil = "";
+    for (adrKelas k = LK.first; k != nullptr; k = k->next) {
+        string nama = hurufKecil(k->info.instruktur);
+
+        bool sudah = false;
+        for (adrKelas p = LK.first; p != k; p = p->next) {
+            if (hurufKecil(p->info.instruktur) == nama) sudah = true;
+        }
+        if (sudah) continue;
+
+        int total = 0;
+        for (adrKelas q = k; q != nullptr; q = q->next) {
+            if (hurufKecil(q->info.instruktur) == nama) total += hitungPeserta(LM.root, q);
+        }
+
+        if (total > terbanyak) {
+            terbanyak = total;
+            hasil = "- " + k->info.instruktur + "\n";
+        } else if (total == terbanyak && total > 0) {
+            hasil += "- " + k->info.instruktur + "\n";
+        }
+    }
+
+    if (terbanyak == 0) {
+        cout << "Belum ada peserta di kelas mana pun.\n";
+    } else {
+        cout << "Instruktur dengan peserta terbanyak (" << terbanyak << " peserta):\n" << hasil;
+    }
+}
+
+void rekomendasiKelas(ListMember LM, ListKelas LK, int nomorMember, Tanggal hariIni) {
+    adrMember m = cariMember(LM, nomorMember);
+    if (m == nullptr) {
+        cout << "Member tidak ditemukan.\n";
+        return;
+    }
+    if (!m->info.statusAktif || !masihAktif(m->info.masaAktif, hariIni)) {
+        cout << "Member nonaktif atau masa aktif sudah habis.\n";
+        return;
+    }
+    if (m->info.jenisPaket == "Reguler" && hitungKelasMember(m) >= 2) {
+        cout << "Member Reguler sudah mencapai batas 2 kelas.\n";
+        return;
+    }
+
+    bool ada = false;
+    for (int i = 0; i < 7; i++) {
+        bool hariTerisi = false;
+        for (adrRelasi r = m->firstRelasi; r != nullptr; r = r->next) {
+            if (r->kelas->info.hari == DAFTAR_HARI[i]) hariTerisi = true;
+        }
+        if (hariTerisi) continue;
+
+        for (adrKelas k = LK.first; k != nullptr; k = k->next) {
+            int sisa = k->info.kapasitas - hitungPeserta(LM.root, k);
+            if (k->info.hari == DAFTAR_HARI[i] && sisa > 0) {
+                cout << DAFTAR_HARI[i] << ": [" << k->info.kodeKelas << "] " << k->info.namaKelas
+                     << " | Instruktur: " << k->info.instruktur << " | Sisa: " << sisa << "\n";
+                ada = true;
+            }
+        }
+    }
+    if (!ada) cout << "Tidak ada kelas yang bisa direkomendasikan.\n";
+}
+
+string bacaTeks(string label) {
+    string s;
+    while (true) {
+        cout << label;
+        if (!getline(cin, s)) throw 0; // input habis, program berhenti
+        if (!s.empty() && s.back() == '\r') s.pop_back();
+        if (!s.empty()) return s;
+        cout << "Tidak boleh kosong.\n";
+    }
+}
+
+bool keAngka(string s, int& n) {
+    if (s.empty() || s.length() > 9) return false;
+    n = 0;
+    for (char ch : s) {
+        if (ch < '0' || ch > '9') return false;
+        n = n * 10 + (ch - '0');
+    }
+    return true;
+}
+
+int bacaAngka(string label, int minimal) {
+    while (true) {
+        int n;
+        if (keAngka(bacaTeks(label), n) && n >= minimal) return n;
+        cout << "Masukkan angka bulat minimal " << minimal << ".\n";
+    }
+}
+
+Tanggal bacaTanggal(string label) {
+    while (true) {
+        string s = bacaTeks(label);
+        size_t a = s.find(' ');
+        size_t b = s.find(' ', a + 1);
+        Tanggal t;
+        if (a != string::npos && b != string::npos
+            && keAngka(s.substr(0, a), t.hari)
+            && keAngka(s.substr(a + 1, b - a - 1), t.bulan)
+            && keAngka(s.substr(b + 1), t.tahun)
+            && t.tahun >= 2000 && t.tahun <= 2100 && t.bulan >= 1 && t.bulan <= 12
+            && t.hari >= 1 && t.hari <= jumlahHariSebulan(t.bulan, t.tahun)) {
+            return t;
+        }
+        cout << "Tanggal tidak valid. Contoh: 31 12 2026\n";
+    }
+}
+
+string bacaPaket() {
+    while (true) {
+        string s = hurufKecil(bacaTeks("Jenis Paket (Reguler/VIP)   : "));
+        if (s == "reguler") return "Reguler";
+        if (s == "vip") return "VIP";
+        cout << "Pilihan hanya Reguler atau VIP.\n";
+    }
+}
+
+string bacaHari() {
+    const string hari[7] = {"Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"};
+    while (true) {
+        string s = hurufKecil(bacaTeks("Hari (Senin-Minggu): "));
+        for (int i = 0; i < 7; i++) {
+            if (s == hurufKecil(hari[i])) return hari[i];
+        }
+        cout << "Nama hari tidak valid.\n";
+    }
 }

@@ -18,96 +18,52 @@ int main() {
         cout << "5. Tampilkan Jadwal Kelas Member per Hari\n";
         cout << "6. Perpanjang Masa Aktif & Upgrade Paket\n";
         cout << "7. Absensi Kehadiran Member\n";
+        cout << "8. Instruktur dengan Peserta Terbanyak\n";
+        cout << "9. Rekomendasi Kelas di Hari Kosong\n";
         cout << "0. Keluar\n";
-        cout << "Pilih menu: ";
-        cin >> menu;
-
-        if (cin.fail()) {
-            cin.clear();
-            cin.ignore(1000, '\n');
-            menu = -1;
-            continue;
-        }
-        cin.ignore();
+        menu = bacaAngka("Pilih menu: ", 0);
 
         if (menu == 1) {
             InfoMember m;
-            cout << "Nomor Member                : ";
-            cin >> m.nomorMember;
-            cin.ignore();
-            cout << "Nama                        : ";
-            getline(cin, m.nama);
-            cout << "Jenis Paket (Reguler/VIP)   : ";
-            getline(cin, m.jenisPaket);
-            cout << "Masa Aktif s.d. (dd mm yyyy): ";
-            cin >> m.masaAktif.hari >> m.masaAktif.bulan >> m.masaAktif.tahun;
-            cin.ignore();
-
-            if (tambahMember(LM, m, hariIni)) {
-                cout << "Member berhasil ditambahkan.\n";
-            } else {
-                cout << "Nomor member sudah terdaftar.\n";
-            }
+            m.nomorMember = bacaAngka("Nomor Member                : ", 1);
+            m.nama = bacaTeks("Nama                        : ");
+            m.jenisPaket = bacaPaket();
+            m.masaAktif = bacaTanggal("Masa Aktif s.d. (dd mm yyyy): ");
+            if (tambahMember(LM, m, hariIni)) cout << "Member berhasil ditambahkan.\n";
+            else cout << "Nomor member sudah terdaftar.\n";
         } else if (menu == 2) {
             InfoKelas k;
-            cout << "Kode Kelas         : ";
-            getline(cin, k.kodeKelas);
-            cout << "Nama Kelas         : ";
-            getline(cin, k.namaKelas);
-            cout << "Instruktur         : ";
-            getline(cin, k.instruktur);
-            cout << "Hari (Senin-Minggu): ";
-            getline(cin, k.hari);
-            cout << "Kapasitas          : ";
-            cin >> k.kapasitas;
-            cin.ignore();
-
-            if (tambahKelas(LK, k)) {
-                cout << "Kelas berhasil ditambahkan.\n";
-            } else {
-                cout << "Kode kelas sudah terdaftar.\n";
-            }
+            k.kodeKelas = bacaTeks("Kode Kelas         : ");
+            k.namaKelas = bacaTeks("Nama Kelas         : ");
+            k.instruktur = bacaTeks("Instruktur         : ");
+            k.hari = bacaHari();
+            k.kapasitas = bacaAngka("Kapasitas          : ", 1);
+            if (tambahKelas(LK, k)) cout << "Kelas berhasil ditambahkan.\n";
+            else cout << "Kode kelas sudah terdaftar.\n";
         } else if (menu == 3) {
-            int id;
-            string kode;
-            cout << "Nomor Member : ";
-            cin >> id;
-            cin.ignore();
-            cout << "Kode Kelas   : ";
-            getline(cin, kode);
+            int id = bacaAngka("Nomor Member : ", 1);
+            string kode = bacaTeks("Kode Kelas   : ");
             daftarKelas(LM, LK, id, kode, hariIni);
         } else if (menu == 4) {
             nonaktifkanMemberHabis(LM, hariIni);
         } else if (menu == 5) {
-            int id;
-            cout << "Nomor Member : ";
-            cin >> id;
-            cin.ignore();
-            lihatJadwalMember(LM, id);
+            lihatJadwalMember(LM, bacaAngka("Nomor Member : ", 1));
         } else if (menu == 6) {
-            int id, tambah;
-            char upg;
-            cout << "Nomor Member                : ";
-            cin >> id;
-            cout << "Tambah masa aktif (hari)    : ";
-            cin >> tambah;
-            cout << "Upgrade ke paket VIP? (y/n) : ";
-            cin >> upg;
-            cin.ignore();
-            perpanjangDanUpgrade(LM, id, tambah, (upg == 'y' || upg == 'Y'), hariIni);
+            int id = bacaAngka("Nomor Member                : ", 1);
+            int tambah = bacaAngka("Tambah masa aktif (hari)    : ", 0);
+            string upg = hurufKecil(bacaTeks("Upgrade ke paket VIP? (y/n) : "));
+            perpanjangDanUpgrade(LM, id, tambah, upg == "y", hariIni);
         } else if (menu == 7) {
-            int id;
-            string kode;
-            cout << "Nomor Member : ";
-            cin >> id;
-            cin.ignore();
-            cout << "Kode Kelas   : ";
-            getline(cin, kode);
+            int id = bacaAngka("Nomor Member : ", 1);
+            string kode = bacaTeks("Kode Kelas   : ");
             isiAbsensi(LM, id, kode);
+        } else if (menu == 8) {
+            tampilInstrukturTerbanyak(LM, LK);
+        } else if (menu == 9) {
+            rekomendasiKelas(LM, LK, bacaAngka("Nomor Member : ", 1), hariIni);
         } else if (menu != 0) {
             cout << "Menu tidak valid.\n";
         }
     }
-
     return 0;
 }

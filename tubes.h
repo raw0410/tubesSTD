@@ -54,11 +54,12 @@ struct InfoMember {
 struct ElmMember {
     InfoMember info;
     adrRelasi firstRelasi;
-    adrMember next;
+    adrMember left;
+    adrMember right;
 };
 
 struct ListMember {
-    adrMember first;
+    adrMember root;
 };
 
 void buatListMember(ListMember& LM);
@@ -72,5 +73,15 @@ void lihatJadwalMember(ListMember LM, int nomorMember);
 
 void perpanjangDanUpgrade(ListMember& LM, int nomorMember, int tambahHari, bool jadiVIP, Tanggal hariIni);
 void isiAbsensi(ListMember& LM, int nomorMember, string kodeKelas);
+
+void tampilInstrukturTerbanyak(ListMember LM, ListKelas LK);
+void rekomendasiKelas(ListMember LM, ListKelas LK, int nomorMember, Tanggal hariIni);
+string hurufKecil(string s);
+
+string bacaTeks(string label);
+int bacaAngka(string label, int minimal);
+Tanggal bacaTanggal(string label);
+string bacaPaket();
+string bacaHari();
 
 #endif
